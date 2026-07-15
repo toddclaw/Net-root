@@ -9,10 +9,7 @@ from __future__ import annotations
 
 import time
 
-from root_cause_monitor import (
-    NetworkState, PingProbe, SubprocessRunner, diagnose,
-    DECO_IFACE, ETH_IFACE, FIREWALLA_GW, PUBLIC_TARGET, Reach, Panel,
-)
+from root_cause_monitor import collect, SubprocessRunner, diagnose, Reach, Panel
 from outage_log import OutageLogger
 from uptime_source import NoUptime
 
@@ -65,13 +62,7 @@ def main() -> None:
 
     while True:
         dsl_net, modem_gw = dsl.get()
-        state = NetworkState(
-            deco_gw=PingProbe("deco_gw", DECO_IFACE, FIREWALLA_GW).run(runner),
-            fw_gw=PingProbe("fw_gw", ETH_IFACE, FIREWALLA_GW).run(runner),
-            vpn_net=PingProbe("vpn_net", ETH_IFACE, PUBLIC_TARGET).run(runner),
-            dsl_net=dsl_net,
-            modem_gw=modem_gw,
-        )
+        state = collect(runner, dsl_net=dsl_net, modem_gw=modem_gw)
         diag = diagnose(state)
         render(diag)
 

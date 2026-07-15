@@ -55,26 +55,15 @@ class SerialDslSource:
 
 # ---- integration with root_cause_monitor.collect() -------------------------
 #
-# The main Pi is now single-homed: no DSL interface, so drop those two probes
-# and pull them from the sensor instead. Everything else is unchanged.
+# The main Pi is single-homed: no DSL interface, so its collect() takes the
+# sensor's reading as injected dsl_net/modem_gw instead of probing for it.
+# See monitor.py for the live wiring:
 #
-#   from root_cause_monitor import (
-#       NetworkState, PingProbe, SubprocessRunner, diagnose,
-#       DECO_IFACE, ETH_IFACE, FIREWALLA_GW, PUBLIC_TARGET, Reach,
-#   )
+#   from root_cause_monitor import collect, SubprocessRunner, diagnose
 #   from dsl_receiver import SerialDslSource
 #
 #   runner = SubprocessRunner()
 #   dsl = SerialDslSource()
 #
-#   def collect() -> NetworkState:
-#       dsl_net, modem_gw = dsl.get()
-#       return NetworkState(
-#           deco_gw=PingProbe("deco_gw", DECO_IFACE, FIREWALLA_GW).run(runner),
-#           fw_gw=PingProbe("fw_gw", ETH_IFACE, FIREWALLA_GW).run(runner),
-#           vpn_net=PingProbe("vpn_net", ETH_IFACE, PUBLIC_TARGET).run(runner),
-#           dsl_net=dsl_net,
-#           modem_gw=modem_gw,
-#       )
-#
-#   # then, in your polling loop:  diagnose(collect())
+#   dsl_net, modem_gw = dsl.get()
+#   diag = diagnose(collect(runner, dsl_net=dsl_net, modem_gw=modem_gw))

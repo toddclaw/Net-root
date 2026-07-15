@@ -4,11 +4,16 @@ Topology (Deco X55 in AP mode, Firewalla is gateway + DHCP, VPN kill switch ON):
 
     eth0  -> Firewalla LAN  (reference path; internet egresses through NordVPN)
     wlan0 -> Deco WiFi       (also lands on Firewalla LAN in AP/bridge mode)
-    wlan1 -> DSL modem WiFi  (independent path to the ISP; bypasses Firewalla+VPN)
 
-Each probe is pinned to its interface via `ping -I <ifname>`, which sets
+The main Pi is single-homed (eth0 + Deco only) and has no DSL interface of its
+own. DSL/ISP reachability is reported by an isolated Pi Zero 2 W sensor sitting
+on the DSL modem's WiFi, pushed across a one-way UART data diode and received
+by `dsl_receiver.SerialDslSource` (see main/dsl_receiver.py). `collect()` below
+takes that reading as an injected `dsl_net`/`modem_gw` pair rather than probing
+for it locally.
+
+Each local probe is pinned to its interface via `ping -I <ifname>`, which sets
 SO_BINDTODEVICE so the packet leaves that NIC regardless of the routing table.
-That is what stops a "DSL" ping from silently leaking out eth0.
 
 Design seam for TDD: probes take an injected CommandRunner, and diagnose() is a
 pure function over a NetworkState. Neither needs a live network to test.
@@ -25,11 +30,12 @@ from typing import Protocol
 
 ETH_IFACE = "eth0"        # to Firewalla
 DECO_IFACE = "wlan0"      # to Deco WiFi
-DSL_IFACE = "wlan1"       # to DSL modem WiFi (USB dongle)
+# No DSL_IFACE: the main Pi has no radio on the DSL modem's WiFi. That reading
+# comes from the Pi Zero sensor over UART instead (see module docstring).
+# The sensor's own DSL/modem targets live in sensor/dsl_sensor.py.
 
 FIREWALLA_GW = "192.168.45.1"   # your Firewalla LAN gateway (you get DHCP here)
 PUBLIC_TARGET = "1.1.1.1"       # stable public anycast IP
-DSL_MODEM_GW = "192.168.100.1"  # modem's own LAN IP (optional; refines DSL detail)
 
 PING_COUNT = 2
 PING_TIMEOUT_S = 2
@@ -92,13 +98,23 @@ class NetworkState:
     modem_gw: Reach = Reach.UNKNOWN  # modem's own LAN IP; refines DSL detail
 
 
-def collect(runner: CommandRunner) -> NetworkState:
+def collect(
+    runner: CommandRunner,
+    dsl_net: Reach = Reach.UNKNOWN,
+    modem_gw: Reach = Reach.UNKNOWN,
+) -> NetworkState:
+    """Probe the local interfaces; take DSL/modem status as given.
+
+    dsl_net/modem_gw come from the isolated Pi Zero sensor over UART
+    (dsl_receiver.SerialDslSource.get()) — the main Pi can't probe the DSL
+    link itself, so callers must inject the latest reading.
+    """
     return NetworkState(
         deco_gw=PingProbe("deco_gw", DECO_IFACE, FIREWALLA_GW).run(runner),
         fw_gw=PingProbe("fw_gw", ETH_IFACE, FIREWALLA_GW).run(runner),
         vpn_net=PingProbe("vpn_net", ETH_IFACE, PUBLIC_TARGET).run(runner),
-        dsl_net=PingProbe("dsl_net", DSL_IFACE, PUBLIC_TARGET).run(runner),
-        modem_gw=PingProbe("modem_gw", DSL_IFACE, DSL_MODEM_GW).run(runner),
+        dsl_net=dsl_net,
+        modem_gw=modem_gw,
     )
 
 
@@ -180,7 +196,9 @@ def _mk(status: Status, root: Panel | None, detail: str) -> Diagnosis:
     return Diagnosis({p: status for p in Panel}, root, detail)
 
 
-# ---- demo ------------------------------------------------------------------
+# ---- demo --------------------------------------------------------------
+# Local-only demo: DSL/modem read as UNKNOWN since there's no sensor feed
+# here. Run monitor.py for the full loop wired to the UART receiver.
 
 if __name__ == "__main__":
     d = diagnose(collect(SubprocessRunner()))
