@@ -1,0 +1,14 @@
+[Unit]
+Description=net-root DSL sensor (isolated Pi Zero, one-way UART)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/home/pi/net-root/sensor
+ExecStart=/usr/bin/python3 dsl_sensor.py
+Restart=always
+RestartSec=5
+User=pi
+
+[Install]
+WantedBy=multi-user.target

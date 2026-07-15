@@ -1,0 +1,9 @@
+[project]
+name = "net-root"
+version = "0.1.0"
+description = "Raspberry Pi network root-cause monitor with an isolated one-way DSL sensor"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+testpaths = ["sensor", "main"]

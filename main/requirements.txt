@@ -1,0 +1,3 @@
+pyserial
+# optional: only if you use HomeAssistantUptime
+# requests

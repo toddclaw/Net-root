@@ -1,0 +1,14 @@
+[Unit]
+Description=net-root root-cause monitor (main Pi)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/home/pi/net-root/main
+ExecStart=/usr/bin/python3 monitor.py
+Restart=always
+RestartSec=5
+User=pi
+
+[Install]
+WantedBy=multi-user.target
